@@ -1143,7 +1143,7 @@ window.__require = function e(t, n, o) {
       m = function (e) {
         function t() {
           var t = null !== e && e.apply(this, arguments) || this;
-          return t.bgLayer = null, t.bgCamera = null, t.mainCamera = null, t.fruitNode = null, t.lineNode = null, t.bazieffect = null, t.downEffect = null, t.fruitPre = null, t.fruitS = [], t.step = 0, t.guideTime = 0, t.targetFruit = null, t.fruitHeigth = -1200, t.endOne = 0, t
+          return t.bgLayer = null, t.bgCamera = null, t.mainCamera = null, t.fruitNode = null, t.lineNode = null, t.bazieffect = null, t.downEffect = null, t.fruitPre = null, t.fruitS = [], t.step = 0, t.guideTime = 0, t.targetFruit = null, t.fruitHeigth = -1200, t.roundEnding = false, t
         }
 
         var n;
@@ -1161,6 +1161,7 @@ window.__require = function e(t, n, o) {
             this.fruitS = ["PuTaoS", "YingTaoS", "JuZiS", "NingMengS", "MiHouTaoS", "XiHongShiS", "TaoS", "BoLuoS", "YeZiS", "XiGuaS"],
             this.createOneFruit(firstFruit) // 第一个水果
         }, t.prototype.update = function (deltaTime) {
+          if (this.roundEnding) return;
           var redLine = this.lineNode.children[0];
           var wasFlashing = redLine.activeInHierarchy;
           var distance = redLine.y - this.fruitHeigth;
@@ -1183,36 +1184,40 @@ window.__require = function e(t, n, o) {
             stopLongGameSound();
             n.Instance = null;
           }
-        }, t.prototype.end = function () {
-          var e = this;
-          if (0 == this.endOne) {
-            stopLongGameSound();
-            for (var t = 0, n = function (n) {
-              setTimeout(function () {
-                e.createFruitL(e.fruitNode.children[n].getComponent("fruitData").fruitNumber, e.fruitNode.children[n].position, e.fruitNode.children[n].width), a.default.score += e.fruitNode.children[n].getComponent("fruitData").fruitNumber + 1, i.default.Instance.SetScoreTween(a.default.score), e.fruitNode.children[n].active = !1
-              }, 100 * ++t)
-            }, o = this.fruitNode.children.length - 1; o >= 0; o--) n(o);
-            this.lineNode.active = !0;
-            for (var c = 1; c < this.lineNode.children.length; c++) this.lineNode.children[c].active = !1;
-            a.default.GameUpdateCtrl = !1, this.scheduleOnce(function () {
-              l.default.Instance.ToEnd()
-            }, 4), this.endOne++
+        }, t.prototype.end = function (overflowFruit) {
+          if (this.roundEnding) return;
+          this.roundEnding = true;
+          a.default.GameUpdateCtrl = false;
+          a.default.playerTouch = false;
+          cc.director.getPhysicsManager().enabled = false;
+          stopLongGameSound();
+
+          if (overflowFruit) {
+            overflowFruit.color = cc.Color.RED;
+            cc.tween(overflowFruit).to(.3, {opacity: 0}).to(.3, {opacity: 255}).union().repeat(3).start();
           }
+          // 水果可能在合成时消失，结算计时由场景持有。
+          this.scheduleOnce(this.clearPile, overflowFruit ? 1.8 : 0);
+        }, t.prototype.clearPile = function () {
+          var game = this;
+          this.lineNode.active = false;
+          var fruits = this.fruitNode.children.slice().reverse();
+          var interval = Math.min(.1, 3 / Math.max(fruits.length, 1));
+          fruits.forEach(function (fruit, index) {
+            game.scheduleOnce(function () {
+              if (!cc.isValid(fruit, true) || !fruit.active) return;
+              var level = fruit.getComponent("fruitData").fruitNumber;
+              game.createFruitL(level, fruit.position, fruit.width);
+              a.default.score += level + 1;
+              i.default.Instance.SetScoreTween(a.default.score);
+              fruit.active = false;
+            }, (index + 1) * interval);
+          });
+          this.scheduleOnce(function () {
+            l.default.Instance.ToEnd();
+          }, fruits.length * interval + 1);
         }, t.prototype.testEnd = function () {
-          var e = this;
-          if (this.lineNode.children[0].y - n.Instance.fruitHeigth < -20 && 0 == this.endOne) {
-            for (var t = 0; t < this.fruitNode.children.length; t++) this.fruitNode.children[t].removeComponent(cc.PhysicsCircleCollider), this.fruitNode.children[t].removeComponent(cc.RigidBody);
-            for (var o = function (t) {
-              setTimeout(function () {
-                e.createFruitL(e.fruitNode.children[t].getComponent("fruitData").fruitNumber, e.fruitNode.children[t].position, e.fruitNode.children[t].width), a.default.score += e.fruitNode.children[t].getComponent("fruitData").fruitNumber + 1, i.default.Instance.SetScoreTween(a.default.score), e.fruitNode.children[t].active = !1
-              }, 100 * t)
-            }, c = 0; c < this.fruitNode.children.length; c++) o(c);
-            this.lineNode.active = !0;
-            for (t = 1; t < this.lineNode.children.length; t++) this.lineNode.children[t].active = !1;
-            a.default.GameUpdateCtrl = !1, this.scheduleOnce(function () {
-              l.default.Instance.ToEnd()
-            }, 4), this.endOne++
-          }
+          if (this.lineNode.children[0].y - this.fruitHeigth < -20) this.end();
         }, t.prototype.findHighestFruit = function () {
           for (var e = this.fruitNode.children[0].y, t = 1; t < this.fruitNode.children.length; t++) {
             var n = this.fruitNode.children[t].y + this.fruitNode.children[t].width / 2;
@@ -1256,34 +1261,41 @@ window.__require = function e(t, n, o) {
             null != o.getComponent(cc.PhysicsCircleCollider) && (o.getComponent(cc.PhysicsCircleCollider).radius = o.height / 2, o.getComponent(cc.RigidBody).type = cc.RigidBodyType.Dynamic, o.getComponent(cc.PhysicsCircleCollider).apply())
           }).start(), n.Instance.fruitHeigth = n.Instance.findHighestFruit()
         }, t.prototype.createFruitSui = function (e, t) {
-        }, t.prototype.createFruitL = function (e, t, n) {
+        }, t.prototype.createFruitL = function (fruitNumber, position, width) {
           u.default.Instance.Play(3, !1, .5), u.default.Instance.Play(6, !1, .3);
-          for (var o = 0; o < 10; o++) {
-            var c = r.default.Spawn("juicePre", this.downEffect);
-            c.getComponent(cc.Sprite).spriteFrame = d.default.Instance.fruitL[e];
-            var a = 359 * Math.random(),
-              i = 30 * Math.random() + n / 2,
-              l = cc.v2(Math.sin(a * Math.PI / 180) * i, Math.cos(a * Math.PI / 180) * i);
-            c.scale = .5 * Math.random() + n / 100;
-            var p = .5 * Math.random();
-            c.position = t, c.runAction(cc.sequence(cc.spawn(cc.moveBy(p, l), cc.scaleTo(p + .5, .3), cc.rotateBy(p + .5, s.default.RandomInteger(-360, 360))), cc.fadeOut(.1), cc.callFunc(function () {
-              h.active = !1
-            }, this)))
+          var layer = this.downEffect;
+          var frames = d.default.Instance;
+          function spawnParticle(frame) {
+            var particle = r.default.Spawn("juicePre", layer);
+            particle.stopAllActions();
+            particle.active = true;
+            particle.opacity = 255;
+            particle.angle = 0;
+            particle.position = position;
+            particle.getComponent(cc.Sprite).spriteFrame = frame;
+            return particle;
           }
-          for (var f = 0; f < 20; f++) {
-            var h = r.default.Spawn("juicePre", this.downEffect);
-            h.getComponent(cc.Sprite).spriteFrame = d.default.Instance.guozhiL[e], h.active = !0;
-            a = 359 * Math.random(), i = 30 * Math.random() + n / 2, l = cc.v2(Math.sin(a * Math.PI / 180) * i, Math.cos(a * Math.PI / 180) * i);
-            h.scale = .5 * Math.random() + n / 100;
-            p = .5 * Math.random();
-            h.position = t, h.runAction(cc.sequence(cc.spawn(cc.moveBy(p, l), cc.scaleTo(p + .5, .3)), cc.fadeOut(.1), cc.callFunc(function () {
-              h.active = !1
-            }, this)))
+          function recycleParticle(particle) {
+            r.default.Despawn("juicePre", particle);
+            particle.opacity = 255;
+            particle.angle = 0;
           }
-          var m = r.default.Spawn("juicePre", this.downEffect);
-          m.getComponent(cc.Sprite).spriteFrame = d.default.Instance.guozhiZ[e], m.position = t, m.scale = 0, m.angle = s.default.RandomInteger(0, 360), m.runAction(cc.sequence(cc.spawn(cc.scaleTo(.2, n / 150), cc.fadeOut(1)), cc.callFunc(function () {
-            m.active = !1
-          })))
+          for (var index = 0; index < 30; index++) {
+            var isPulp = index < 10;
+            var particle = spawnParticle(isPulp ? frames.fruitL[fruitNumber] : frames.guozhiL[fruitNumber]);
+            var angle = 359 * Math.random() * Math.PI / 180;
+            var radius = 30 * Math.random() + width / 2;
+            var offset = cc.v2(Math.sin(angle) * radius, Math.cos(angle) * radius);
+            particle.scale = .5 * Math.random() + width / 100;
+            var duration = .5 * Math.random();
+            var actions = [cc.moveBy(duration, offset), cc.scaleTo(duration + .5, .3)];
+            if (isPulp) actions.push(cc.rotateBy(duration + .5, s.default.RandomInteger(-360, 360)));
+            particle.runAction(cc.sequence(cc.spawn(actions), cc.fadeOut(.1), cc.callFunc(recycleParticle)));
+          }
+          var splat = spawnParticle(frames.guozhiZ[fruitNumber]);
+          splat.scale = 0;
+          splat.angle = s.default.RandomInteger(0, 360);
+          splat.runAction(cc.sequence(cc.spawn(cc.scaleTo(.2, width / 150), cc.fadeOut(1)), cc.callFunc(recycleParticle)));
         }, t.prototype.levelUpEffect = function () {
           for (var e = 0; e < 25; e++) {
             var t = r.default.Spawn("lightEffect", this.downEffect);
@@ -3483,100 +3495,100 @@ window.__require = function e(t, n, o) {
       m = function (e) {
         function t() {
           var t = null !== e && e.apply(this, arguments) || this;
-          return t.levelNumber = 0, t.fruitNumber = 0, t.bianjieX = 0, t.pengzhuangCount = 0, t.notTargetTime = 0, t.returnNumber = !1, t.getNumberTime = 0, t.endCtrl = !1, t.endOne = 0, t.testEndDJS = 0, t
+          return t.levelNumber = 0, t.fruitNumber = 0, t.bianjieX = 0, t.merging = false, t.endCtrl = false, t.testEndDJS = 0, t
         }
 
         return o(t, e), t.prototype.onLoad = function () {
         }, t.prototype.start = function () {
           this.bianjieX = 360 - this.node.width / 2
-        }, t.prototype.update = function (e) {
-          var t = this;
-          if (this.node.x < -this.bianjieX && (this.node.x = -this.bianjieX), this.node.x > this.bianjieX && (this.node.x = this.bianjieX), this.notTargetTime += e, this.returnNumber && (this.scheduleOnce(function () {
-            t.getNumberTime = 0
-          }, .25), this.returnNumber = !1),
-          "fruitNode" == this.node.parent.name && (this.testEndDJS += e),
-          this.node.y + this.node.width / 2 > cc.find("Canvas/lineNode")
-            .children[0].y && 0 == this.pengzhuangCount
-          && this.endCtrl
-          && 0 == this.endOne
-          && this.testEndDJS > 3
-          && wuDi) { // 无敌模式
-            a.default.GameUpdateCtrl = !1, a.default.playerTouch = !1;
-            for (var n = 0; n < cc.find("Canvas/fruitNode").children.length; n++) cc.find("Canvas/fruitNode").children[n].removeComponent(cc.PhysicsCircleCollider), cc.find("Canvas/fruitNode").children[n].removeComponent(cc.RigidBody);
-            this.node.color = cc.Color.RED, cc.tween(this.node).to(.3, {
-              opacity: 0
-            }).to(.3, {
-              opacity: 255
-            }).union().repeat(3).call(function () {
-              i.default.Instance.end(), cc.find("Canvas/lineNode").children[0].active = !1
-            }).start(), this.endOne++
+        }, t.prototype.update = function (deltaTime) {
+          var game = i.default.Instance;
+          if (game.roundEnding || this.merging) return;
+          if (this.node.x < -this.bianjieX) this.node.x = -this.bianjieX;
+          else if (this.node.x > this.bianjieX) this.node.x = this.bianjieX;
+          if (this.node.parent !== game.fruitNode) return;
+          this.testEndDJS += deltaTime;
+          if (wuDi && this.endCtrl && this.testEndDJS > 3 &&
+              this.node.y + this.node.width / 2 > game.lineNode.children[0].y) {
+            game.end(this.node);
           }
         }, t.prototype.setGridInfo = function () {
-        }, t.prototype.getNumber = function () {
-          var e = this.getNumberTime;
-          return this.getNumberTime++, this.returnNumber = !0, e
-        }, t.prototype.onBeginContact = function (e, t, n) {
-          var o = this;
-          if (n.node.group === "downwall") {
-            t.node.parent = cc.find("Canvas/fruitNode");
+        }, t.prototype.onBeginContact = function (contact, selfCollider, otherCollider) {
+          var game = i.default.Instance;
+          if (game.roundEnding || this.merging) return;
+          var fruit = this.node, other = otherCollider.node;
+          if (other.group === "downwall") fruit.parent = game.fruitNode;
+          if (other.group !== "fruit") return;
+          this.endCtrl = true;
+          if (fruit.y < other.y) return;
+          fruit.parent = game.fruitNode;
+          game.fruitHeigth = game.findHighestFruit();
+          fruit.getComponent(cc.RigidBody).angularVelocity = 0;
+
+          var partner = other.getComponent("fruitData");
+          var level = this.fruitNumber;
+          var finalLevel = reverseLevelUp ? 0 : 10;
+          if (partner.merging || level !== partner.fruitNumber || level === finalLevel) return;
+          // 一次物理更新可能报告多次接触；开始动画前先占用两颗水果。
+          this.merging = partner.merging = true;
+          var nextLevel = level + (reverseLevelUp ? -1 : 1);
+          if (nextLevel === finalLevel) a.default.playerTouch = false;
+          a.default.score += level + (extraScore || 1);
+          u.default.Instance.SetScoreTween(a.default.score);
+          selfCollider.radius = otherCollider.radius = 0;
+          selfCollider.apply();
+          otherCollider.apply();
+          var fruitData = this;
+          cc.tween(fruit).to(.1, {position: other.position}).call(function () {
+            game.createFruitSui(level, other.position);
+            game.createFruitL(level, other.position, other.width);
+            game.createLevelUpFruit(nextLevel, other.position);
+            if (nextLevel === finalLevel) fruitData.celebrateFinalMerge(game);
+            other.active = fruit.active = false;
+            other.destroy();
+            fruit.destroy();
+          }).start();
+        }, t.prototype.celebrateFinalMerge = function (game) {
+          function awardBonus() {
+            a.default.score += 100;
+            u.default.Instance.SetScoreTween(a.default.score);
           }
-          if (n.node.group === "fruit") {
-            if (this.endCtrl = !0, t.node.y < n.node.y) return;
-            t.node.parent = cc.find("Canvas/fruitNode"), i.default.Instance.fruitHeigth = i.default.Instance.findHighestFruit(), null != t.node.getComponent(cc.RigidBody) && (t.node.getComponent(cc.RigidBody).angularVelocity = 0);
-            var c = this.fruitNumber,
-              r = n.node.getComponent("fruitData").fruitNumber;
-            // 控制合成水果的边界值
-            var border = reverseLevelUp ? 1 : 9;
-            // 控制合成水果后的升级逻辑
-            var fruitVolume = reverseLevelUp ? -1 : 1;
-            // 合成水果，水果下标 0-9 (0 为葡萄，9 为半个西瓜，有一些特殊逻辑)
-            c == r && (reverseLevelUp ? (c > border && r > border) : (c < border && r < border)) ? (this.pengzhuangCount += 1,
-              0 == t.node.getComponent("fruitData").getNumber() && (a.default.score += this.fruitNumber + (extraScore ? extraScore : 1), // 改分数
-                u.default.Instance.SetScoreTween(a.default.score),
-                n.node.getComponent(cc.PhysicsCircleCollider).radius = 0,
-                n.node.getComponent(cc.PhysicsCircleCollider).apply(),
-                this.node.getComponent(cc.PhysicsCircleCollider).radius = 0,
-                this.node.getComponent(cc.PhysicsCircleCollider).apply(),
-                cc.tween(t.node).to(.1, {
-                  position: n.node.position
-                }).call(function () {
-                  i.default.Instance.createFruitSui(o.fruitNumber, n.node.position), i.default.Instance.createFruitL(o.fruitNumber, n.node.position, n.node.width),
-                    i.default.Instance.createLevelUpFruit(o.fruitNumber + fruitVolume, n.node.position),
-                    n.node.active = !1, t.node.active = !1, n.node.destroy(), t.node.destroy()
-                }).start())) :
-              c == r && border == c && border == r && // 边界逻辑
-              (this.pengzhuangCount += 1,
-              0 == t.node.getComponent("fruitData").getNumber() && (a.default.score += this.fruitNumber + (extraScore ? extraScore : 1), // 改分数
-                u.default.Instance.SetScoreTween(a.default.score),
-                n.node.getComponent(cc.PhysicsCircleCollider).radius = 0,
-                n.node.getComponent(cc.PhysicsCircleCollider).apply(),
-                this.node.getComponent(cc.PhysicsCircleCollider).radius = 0,
-                this.node.getComponent(cc.PhysicsCircleCollider).apply(),
-                a.default.playerTouch = !1, cc.tween(t.node).to(.1, {
-                position: n.node.position
-              }).call(function () {
-                i.default.Instance.createFruitSui(o.fruitNumber, n.node.position),
-                  i.default.Instance.createFruitL(o.fruitNumber, n.node.position, n.node.width),
-                  // +1 变 -1
-                  i.default.Instance.createLevelUpFruit(o.fruitNumber + fruitVolume, n.node.position);
-                var e = cc.find("Canvas/upEffectParent").getChildByName("daxigua");
-                e.active = !0, e.opacity = 0, cc.tween(e).to(.5, {
-                  opacity: 150
-                }).start();
-                var c = new cc.Node;
-                c.addComponent(cc.Sprite).spriteFrame = l.default.Instance.fruit[reverseLevelUp ? 0 : 10], c.parent = cc.find("Canvas/upEffectParent"), c.position = cc.v2(0, -500), c.scale = 0;
-                var r = new cc.Node;
-                r.addComponent(cc.Sprite).spriteFrame = l.default.Instance.caidia[6], r.scale = 3, r.parent = c, r.position = cc.v2(0), cc.tween(r).by(5, {
-                  angle: 360
-                }).repeatForever().start();
-                var s = new cc.Node;
-                s.addComponent(cc.Sprite).spriteFrame = l.default.Instance.fruit[reverseLevelUp ? 0 : 10], s.parent = c, s.position = cc.v2(0);
-                playFinalMergeSound();
-                i.default.Instance.ribbonEffect(cc.v2(0, 0)), c.runAction(cc.sequence(cc.spawn(cc.jumpBy(1, 0, 0, 300, 1), cc.scaleTo(1, 1)), cc.delayTime(1), cc.spawn(cc.moveTo(1, cc.v2(0, 500)), cc.scaleTo(1, 0)), cc.callFunc(function () {
-                  a.default.score += 100, u.default.Instance.SetScoreTween(a.default.score), e.active = !1, a.default.playerTouch = !0, c.destroy()
-                }))), n.node.active = !1, t.node.active = !1, n.node.destroy(), t.node.destroy()
-              }).start()))
+          if (game.roundEnding) {
+            awardBonus();
+            return;
           }
+          var effects = cc.find("Canvas/upEffectParent");
+          var backdrop = effects.getChildByName("daxigua");
+          backdrop.active = true;
+          backdrop.opacity = 0;
+          cc.tween(backdrop).to(.5, {opacity: 150}).start();
+          var frame = l.default.Instance.fruit[reverseLevelUp ? 0 : 10];
+          var trophy = new cc.Node;
+          trophy.addComponent(cc.Sprite).spriteFrame = frame;
+          trophy.parent = effects;
+          trophy.position = cc.v2(0, -500);
+          trophy.scale = 0;
+          var ribbon = new cc.Node;
+          ribbon.addComponent(cc.Sprite).spriteFrame = l.default.Instance.caidia[6];
+          ribbon.scale = 3;
+          ribbon.parent = trophy;
+          cc.tween(ribbon).by(5, {angle: 360}).repeatForever().start();
+          var portrait = new cc.Node;
+          portrait.addComponent(cc.Sprite).spriteFrame = frame;
+          portrait.parent = trophy;
+          playFinalMergeSound();
+          game.ribbonEffect(cc.v2(0, 0));
+          trophy.runAction(cc.sequence(
+            cc.spawn(cc.jumpBy(1, 0, 0, 300, 1), cc.scaleTo(1, 1)),
+            cc.delayTime(1),
+            cc.spawn(cc.moveTo(1, cc.v2(0, 500)), cc.scaleTo(1, 0)),
+            cc.callFunc(function () {
+              awardBonus();
+              backdrop.active = false;
+              if (!game.roundEnding) a.default.playerTouch = true;
+              trophy.destroy();
+            })
+          ));
         }, t.prototype.createBoom = function () {
           var e = r.default.Spawn("boom", cc.find("Canvas/upEffectParent"));
           e.position = this.node.position, e.runAction(cc.sequence(cc.delayTime(.5), cc.fadeOut(.5)))
