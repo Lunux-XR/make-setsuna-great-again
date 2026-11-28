@@ -3059,7 +3059,13 @@
             }, t.getLoop = function() {
                 return this._loop
             }, t.setVolume = function(t) {
-                this._volume = t, this._element && (this._element.volume = t)
+                this._volume = t;
+                if (this._element instanceof HTMLAudioElement) {
+                    this._element.muted = cc.audioEngine.muted;
+                    this._element.volume = t;
+                } else if (this._element) {
+                    this._element.volume = cc.audioEngine.muted ? 0 : t;
+                }
             }, t.getVolume = function() {
                 return this._volume
             }, t.setCurrentTime = function(t) {
@@ -3243,6 +3249,16 @@
                 _maxWebAudioSize: 2097152,
                 _maxAudioInstance: 24,
                 _id2audio: a,
+                muted: false,
+                setMuted: function(muted) {
+                    if (this.muted === muted) return;
+                    this.muted = muted;
+                    // Reapply each clip's own volume, including clips still loading.
+                    for (var id in a) {
+                        var audio = a[id];
+                        audio.setVolume(audio.getVolume());
+                    }
+                },
                 play: function(t, e, i) {
                     var n, s = t;
                     if ("string" == typeof t) cc.warnID(8401, "cc.audioEngine", "cc.AudioClip", "AudioClip", "cc.AudioClip", "audio"), n = u(s = t), r._loadByUrl(s, (function(t, e) {

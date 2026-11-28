@@ -234,6 +234,8 @@ window.boot = function() {
         subpackages: settings.subpackages
     });
 
+    useSkinAssets(cc.AssetLibrary);
+    fitFruitImages(cc.loader);
     cc.game.run(option, onStart);
 };
 

@@ -1,0 +1,18 @@
+---
+layout: null
+---
+[
+{%- assign folder = '/使用中/音效/最终合成/' -%}
+{%- assign separator = '' -%}
+{%- for file in site.static_files -%}
+  {%- assign expected_path = folder | append: file.name -%}
+  {%- assign extension = file.extname | downcase -%}
+  {%- assign first_character = file.name | slice: 0 -%}
+  {%- if file.path == expected_path and first_character != '.' -%}
+    {%- if extension == '.m4a' or extension == '.mp3' or extension == '.wav' or extension == '.ogg' -%}
+      {{ separator }}{{ file.name | jsonify }}
+      {%- assign separator = ',' -%}
+    {%- endif -%}
+  {%- endif -%}
+{%- endfor -%}
+]

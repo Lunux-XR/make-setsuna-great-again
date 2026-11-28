@@ -67,7 +67,7 @@
 </head>
 
 <body style="margin: 0; background: #ddd;" align="center">
-    <div style="align:center;display: none"><img src="res/share.jpg" width="10%" /></div>
+    <div style="align:center;display: none"><img src="./使用中/网页/分享封面.jpg" width="10%" /></div>
 
     <div id="canvasDiv" style="width:100%;height:100%;">
         <canvas id="GameCanvas" oncontextmenu="event.preventDefault()" tabindex="0"></canvas>
@@ -93,9 +93,17 @@
     </div>
 
     <div id="loadingImg" style="top:45%;width: 100%;position:absolute; ">
-        <img src="res/loading.gif" width="7%" height="7%" />
+        <img src="./使用中/网页/加载动画.gif" width="7%" height="7%" />
     </div>
 
+    <button id="sound-toggle" type="button" aria-label="静音" aria-pressed="false" title="开启静音" hidden>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>
+            <path class="sound-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>
+            <path class="sound-off" d="m16 9 5 6m0-6-5 6"/>
+        </svg>
+    </button>
 
     <script type="text/javascript" src="//imasdk.googleapis.com/js/sdkloader/ima3.js"></script>
     <script type="text/javascript" src="ads.js"></script>
@@ -226,6 +234,8 @@
     <script src="src/settings.js" charset="utf-8"></script>
     <script src="src/extraSettings.js" charset="utf-8"></script>
 
+    <script src="src/skinAssets.js" charset="utf-8"></script>
+    <script src="src/finalSounds.js" charset="utf-8"></script>
     <script src="main.js" charset="utf-8"></script>
 
 
@@ -257,6 +267,24 @@
             var engineLoaded = function() {
                 document.body.removeChild(cocos2d);
                 cocos2d.removeEventListener('load', engineLoaded, false);
+                var button = document.getElementById('sound-toggle');
+                var video = document.getElementById('contentElement');
+                var storageKey = 'make-setsuna-great-again.muted';
+                function setMuted(muted) {
+                    cc.audioEngine.setMuted(muted);
+                    video.muted = muted;
+                    button.setAttribute('aria-pressed', String(muted));
+                    button.title = muted ? '取消静音' : '开启静音';
+                }
+                var savedMute = false;
+                try { savedMute = localStorage.getItem(storageKey) === 'true'; } catch (e) {}
+                setMuted(savedMute);
+                button.addEventListener('click', function() {
+                    var muted = !cc.audioEngine.muted;
+                    setMuted(muted);
+                    try { localStorage.setItem(storageKey, String(muted)); } catch (e) {}
+                });
+                button.hidden = false;
                 window.boot();
             };
             cocos2d.addEventListener('load', engineLoaded, false);

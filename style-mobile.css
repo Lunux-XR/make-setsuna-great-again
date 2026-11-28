@@ -63,6 +63,44 @@ canvas {
     background-color: rgba(0, 0, 0, 0);
 }
 
+#sound-toggle {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    right: calc(12px + env(safe-area-inset-right));
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    z-index: 5;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid #5584a2;
+    border-radius: 50%;
+    background: #eef9ff;
+    color: #204e70;
+    box-shadow: 0 2px 4px #10466933;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+#sound-toggle:not([hidden]) {
+    display: grid;
+    place-items: center;
+}
+
+#sound-toggle:focus-visible {
+    outline: 3px solid #173951;
+    outline-offset: 2px;
+}
+
+#sound-toggle .sound-off,
+#sound-toggle[aria-pressed="true"] .sound-waves {
+    display: none;
+}
+
+#sound-toggle[aria-pressed="true"] .sound-off {
+    display: inline;
+}
+
 a:link,
 a:visited {
     color: #666;
@@ -87,7 +125,7 @@ p.footer {
     left: 0;
     width: 100%;
     height: 100%;
-    background: #ffffff url(./singleColor.png) no-repeat center;
+    background: #ffffff url("./使用中/界面/纯色底图.png") no-repeat center;
     background-size: 100%;
 }
 

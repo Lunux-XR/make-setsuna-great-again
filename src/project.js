@@ -1150,6 +1150,8 @@ window.__require = function e(t, n, o) {
         return o(t, e), n = t, t.prototype.onLoad = function () {
           null != n.Instance && n.Instance.destroy(), n.Instance = this, a.default.playerTouch = !0, a.default.score = 0, a.default.knifeStatic = "Idle", a.default.knifeLR = 1, a.default.GameUpdateCtrl = !0
         }, t.prototype.start = function () {
+          this.redLineFlashSeconds = 0;
+          this.warningTriggered = false;
           a.default.playNum, a.default.bgNumber >= 3 && (a.default.bgNumber = 0), a.default.bgNumber++, a.default.playNum++, cc.tween(this.lineNode.children[0]).to(.3, {
             opacity: 255
           }).to(.3, {
@@ -1158,11 +1160,33 @@ window.__require = function e(t, n, o) {
             this.lineNode.children[0].active = !1,
             this.fruitS = ["PuTaoS", "YingTaoS", "JuZiS", "NingMengS", "MiHouTaoS", "XiHongShiS", "TaoS", "BoLuoS", "YeZiS", "XiGuaS"],
             this.createOneFruit(firstFruit) // 第一个水果
-        }, t.prototype.update = function (e) {
-          a.default.GameUpdateCtrl, this.lineNode.children[0].y - n.Instance.fruitHeigth < 100 && this.lineNode.children[0].y - n.Instance.fruitHeigth >= 0 && (this.lineNode.children[0].active = !0), this.lineNode.children[0].y - n.Instance.fruitHeigth > 100 && (this.lineNode.children[0].active = !1)
+        }, t.prototype.update = function (deltaTime) {
+          var redLine = this.lineNode.children[0];
+          var wasFlashing = redLine.activeInHierarchy;
+          var distance = redLine.y - this.fruitHeigth;
+          if (distance >= 0 && distance < 100) redLine.active = true;
+          else if (distance > 100) redLine.active = false;
+
+          if (this.warningTriggered) return;
+          // 淡出是闪烁动画的一部分；只有红线退出显示状态才中断这一段计时。
+          if (!a.default.GameUpdateCtrl || !wasFlashing || !redLine.activeInHierarchy) {
+            this.redLineFlashSeconds = 0;
+            return;
+          }
+          this.redLineFlashSeconds += deltaTime;
+          if (this.redLineFlashSeconds >= 10) {
+            this.warningTriggered = true;
+            playHeightWarningSound();
+          }
+        }, t.prototype.onDestroy = function () {
+          if (n.Instance === this) {
+            stopLongGameSound();
+            n.Instance = null;
+          }
         }, t.prototype.end = function () {
           var e = this;
           if (0 == this.endOne) {
+            stopLongGameSound();
             for (var t = 0, n = function (n) {
               setTimeout(function () {
                 e.createFruitL(e.fruitNode.children[n].getComponent("fruitData").fruitNumber, e.fruitNode.children[n].position, e.fruitNode.children[n].width), a.default.score += e.fruitNode.children[n].getComponent("fruitData").fruitNumber + 1, i.default.Instance.SetScoreTween(a.default.score), e.fruitNode.children[n].active = !1
@@ -3459,7 +3483,7 @@ window.__require = function e(t, n, o) {
       m = function (e) {
         function t() {
           var t = null !== e && e.apply(this, arguments) || this;
-          return t.levelNumber = 0, t.fruitNumber = 0, t.bianjieX = 0, t.pengzhuangCount = 0, t.notTargetTime = 0, t.returnNumber = !1, t.getNumberTime = 0, t.endCtrl = !1, t.endOne = 0, t.wallColl = 0, t.testEndDJS = 0, t
+          return t.levelNumber = 0, t.fruitNumber = 0, t.bianjieX = 0, t.pengzhuangCount = 0, t.notTargetTime = 0, t.returnNumber = !1, t.getNumberTime = 0, t.endCtrl = !1, t.endOne = 0, t.testEndDJS = 0, t
         }
 
         return o(t, e), t.prototype.onLoad = function () {
@@ -3493,7 +3517,10 @@ window.__require = function e(t, n, o) {
           return this.getNumberTime++, this.returnNumber = !0, e
         }, t.prototype.onBeginContact = function (e, t, n) {
           var o = this;
-          if ("downwall" == n.node.group && (t.node.parent = cc.find("Canvas/fruitNode"), 0 == this.wallColl && (d.default.Instance.Play(5, !1, 1), this.wallColl++)), "fruit" == n.node.group) {
+          if (n.node.group === "downwall") {
+            t.node.parent = cc.find("Canvas/fruitNode");
+          }
+          if (n.node.group === "fruit") {
             if (this.endCtrl = !0, t.node.y < n.node.y) return;
             t.node.parent = cc.find("Canvas/fruitNode"), i.default.Instance.fruitHeigth = i.default.Instance.findHighestFruit(), null != t.node.getComponent(cc.RigidBody) && (t.node.getComponent(cc.RigidBody).angularVelocity = 0);
             var c = this.fruitNumber,
@@ -3543,7 +3570,9 @@ window.__require = function e(t, n, o) {
                   angle: 360
                 }).repeatForever().start();
                 var s = new cc.Node;
-                s.addComponent(cc.Sprite).spriteFrame = l.default.Instance.fruit[reverseLevelUp ? 0 : 10], s.parent = c, s.position = cc.v2(0), d.default.Instance.Play(4, !1, 1), i.default.Instance.ribbonEffect(cc.v2(0, 0)), c.runAction(cc.sequence(cc.spawn(cc.jumpBy(1, 0, 0, 300, 1), cc.scaleTo(1, 1)), cc.delayTime(1), cc.spawn(cc.moveTo(1, cc.v2(0, 500)), cc.scaleTo(1, 0)), cc.callFunc(function () {
+                s.addComponent(cc.Sprite).spriteFrame = l.default.Instance.fruit[reverseLevelUp ? 0 : 10], s.parent = c, s.position = cc.v2(0);
+                playFinalMergeSound();
+                i.default.Instance.ribbonEffect(cc.v2(0, 0)), c.runAction(cc.sequence(cc.spawn(cc.jumpBy(1, 0, 0, 300, 1), cc.scaleTo(1, 1)), cc.delayTime(1), cc.spawn(cc.moveTo(1, cc.v2(0, 500)), cc.scaleTo(1, 0)), cc.callFunc(function () {
                   a.default.score += 100, u.default.Instance.SetScoreTween(a.default.score), e.active = !1, a.default.playerTouch = !0, c.destroy()
                 }))), n.node.active = !1, t.node.active = !1, n.node.destroy(), t.node.destroy()
               }).start()))
